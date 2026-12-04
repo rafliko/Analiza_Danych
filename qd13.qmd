@@ -1,0 +1,142 @@
+---
+title: "Doc"
+author: "Rafal Palka"
+date: today
+# date 09 10 2026
+lang: pl
+language: 
+  title-block-author-single: "Autor"
+  title-block-published: "Utworzono"
+format:
+  html:
+    theme:
+      light: flatly
+      dark: darkly
+    highlight-style: arrow
+    df-print: paged
+    toc: true
+    toc-depth: 4
+    code-fold: show
+    code-link: true
+    self-contained: true
+    code-tools:
+      source: true
+# execute:
+#   message: false
+#   warning: false
+---
+
+```{r}
+library(tidyverse)
+library(glue)
+library(showtext)
+library(ggtext)
+library(patchwork)
+```
+
+```{r}
+font_add_google("Shantell Sans", "nowa_czcionka")
+showtext_auto()
+showtext_opts(dpi = 300)
+```
+
+```{r}
+options(scipen = 999)
+```
+
+```{r}
+n <- 20000
+
+set.seed(45281)
+x <- runif(n = n, min = -1, max = 1)
+y <- runif(n = n, min = -1, max = 1)
+
+head(x)
+head(y)
+```
+
+```{r}
+ramka <- tibble(
+  x,
+  y,
+  czy_w_kole = x^2 + y^2 <= 1
+)
+ramka
+```
+
+```{r}
+ramka %>% 
+  ggplot(aes(x, y, colour = czy_w_kole)) +
+  geom_point(size = 1.3, alpha = 0.4, show.legend = FALSE) +
+  scale_color_manual(values = c("TRUE" = "steelblue", "FALSE" = "grey50")) +
+  annotate(geom = "label",
+           x = 0,
+           y = 0,
+           label = glue("\u03c0 \u2248
+                        {round(4*mean(ramka$czy_w_kole), digits = 3)}"),
+           size = 12,
+           fill = "white",
+           color = "darkred",
+           alpha = 0.9,
+           label.padding = unit(0.6, "lines"),
+           family = "nowa_czcionka") +
+  coord_equal() +
+  labs(title = "Szacowanie liczby <span style='color:darkred'>**\u03c0**</span> 
+                metodą <span style='color:darkred'>**Monte Carlo**</span>",
+       subtitle = glue("Symulacja dla {n} losowych punktów")) +
+  theme_void() +
+  theme(plot.title = element_markdown(size = 15, hjust = 0.5, family = "nowa_czcionka"),
+        plot.subtitle = element_markdown(size = 12, hjust = 0.5, family = "nowa_czcionka"))
+```
+
+```{r}
+monte_carlo <- function(n = 10000, font = "Shantell Sans", size_title = 15) {
+  font_add_google(font, "nowa_czcionka")
+  showtext_auto()
+  showtext_opts(dpi = 300)
+  
+  set.seed(45281)
+  x <- runif(n = n, min = -1, max = 1)
+  y <- runif(n = n, min = -1, max = 1)
+  
+  ramka <- tibble(
+    x,
+    y,
+    czy_w_kole = x^2 + y^2 <= 1
+  )
+  
+  ramka %>% 
+    ggplot(aes(x, y, colour = czy_w_kole)) +
+    geom_point(size = 1.3, alpha = 0.4, show.legend = FALSE) +
+    scale_color_manual(values = c("TRUE" = "steelblue", "FALSE" = "grey50")) +
+    annotate(geom = "label",
+             x = 0,
+             y = 0,
+             label = glue("\u03c0 \u2248
+                        {round(4*mean(ramka$czy_w_kole), digits = 3)}"),
+             size = 12,
+             fill = "white",
+             color = "darkred",
+             alpha = 0.9,
+             label.padding = unit(0.6, "lines"),
+             family = "nowa_czcionka") +
+    coord_equal() +
+    labs(title = "Szacowanie liczby <span style='color:darkred'>**\u03c0**</span> 
+                metodą <span style='color:darkred'>**Monte Carlo**</span>",
+         subtitle = glue("Symulacja dla {n} losowych punktów")) +
+    theme_void() +
+    theme(plot.title = element_markdown(size = size_title, hjust = 0.5, family = "nowa_czcionka"),
+          plot.subtitle = element_markdown(size = size_title-3, hjust = 0.5, family = "nowa_czcionka"))
+}
+```
+
+```{r}
+p1 <- monte_carlo()
+p2 <- monte_carlo(n = 100000)
+
+p1 + p2
+```
+
+```{r}
+
+```

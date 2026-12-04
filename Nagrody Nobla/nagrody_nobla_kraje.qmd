@@ -1,0 +1,401 @@
+---
+title: "Nagrody Nobla - kontynenty/kraje"
+author: "Grażyna Łydzińska"
+# date: today
+date: 27 11 2026
+lang: pl
+language:
+  title-block-author-single: "Autor" 
+  title-block-published: "Utworzono"
+format: 
+  html:
+    theme: 
+      light: flatly
+      dark: darkly
+    highlight-style: arrow
+    df-print: paged
+    toc: true
+    toc-depth: 4
+    code-fold: show
+    code-link: true
+    self-contained: true
+    code-tools: 
+      source: true
+# editor: visual
+execute:
+  message: false
+  warning: false
+---
+
+```{r}
+library(tidyverse)
+```
+
+```{r}
+noble <- read_csv("../dane/nobel_laureates.csv")
+```
+
+```{r}
+kolory <- c(
+    "Physics" = "#1D4ED8",                 
+    "Chemistry" = "#DC2626",                
+    "Physiology or Medicine" = "#7F1D1D", 
+    "Literature" = "#0284C7",            
+    "Economic Sciences" = "#15803D",
+    # "Economic Sciences" = "#4E342E",
+    "Peace" = "#7E22CE"
+)
+```
+
+```{r}
+noble %>% 
+  drop_na(birth_continent) %>% 
+  ggplot(aes(y = birth_continent, fill = category)) +
+  geom_bar(alpha = 0.7) +
+  labs(x = NULL, y = NULL) +
+  scale_x_continuous(expand = c(0, 0)) +
+  scale_fill_manual(values = kolory) +
+  theme_minimal()
+```
+
+```{r}
+kolory <- c("Europe" = "#2563EB",
+            "Asia" = "#EAB308",
+            "Africa" = "#374151",
+            "South America" = "#EA580C",
+            "North America" = "#991B1B",
+            "Oceania" = "#16A34A")
+
+
+noble %>% 
+  drop_na(birth_continent) %>% 
+  ggplot(aes(
+    y = fct_rev(fct_infreq(category)), 
+    fill = fct_rev(fct_infreq(birth_continent))
+  )) +
+  geom_bar() +
+  scale_fill_manual(values = kolory) +
+  scale_x_continuous(expand = c(0, 0)) +
+  labs(x = NULL, y = NULL, fill = "Continent of birth") +
+  guides(fill = guide_legend(reverse = TRUE)) +
+  theme_minimal()
+```
+
+#### Wykres interaktywny
+
+```{r}
+p_1 <- noble %>% 
+  drop_na(birth_continent) %>% 
+  ggplot(aes(y = category, fill = birth_continent)) +
+  geom_bar(position = "fill") +
+  scale_x_continuous(labels = scales::label_percent()) +
+  scale_fill_manual(values = kolory,
+                    breaks = c("Europe", "North America", 
+                               "Asia", "Africa", "South America", "Oceania")) +
+  labs(x = NULL, y = NULL, fill = "Continent of birth") +
+  theme_minimal()
+
+plotly:: ggplotly(p_1)
+```
+
+#### Lepszy wykres interaktywny:
+
+```{r}
+
+p_1 <- noble %>% 
+  drop_na(birth_continent) %>% 
+  count(category, birth_continent) %>% 
+  group_by(category) %>% 
+  mutate(udzial = n / sum(n)) %>% 
+  ungroup() %>% 
+  mutate(birth_continent = fct_reorder(birth_continent, udzial)) %>% 
+  ggplot(aes(
+    x = udzial,
+    y = category, 
+    fill = birth_continent,
+    text = paste0(birth_continent, ": ", scales::percent(udzial, accuracy = 0.1))
+  )) +
+  geom_col() +
+  scale_x_continuous(labels = scales::label_percent()) +
+  scale_fill_manual(values = kolory) +
+  labs(x = NULL, y = NULL, fill = "Continent of birth") +
+  theme_minimal()
+
+
+plotly::ggplotly(p_1, tooltip = "text") %>% 
+  plotly::layout(legend = list(traceorder = "reversed"))
+```
+
+```{r}
+noble %>% 
+  drop_na(birth_country) %>% 
+  count(birth_country, sort = TRUE)
+
+```
+
+```{r}
+noble %>% 
+  filter(str_detect(birth_country, "Russia")) %>% 
+  select(known_name,  birth_city, birth_country, birth_country_now)
+```
+
+#### Nobliści powiązani z Polską
+
+- część zrobiona na zajęciach:
+
+```{r}
+
+# przygotowanie zbioru danych
+noble_polska <- noble %>% 
+  filter(birth_country == "Poland" |
+           birth_country_now == "Poland" |
+           death_country_now == "Poland") %>% 
+  mutate(known_name = fct_reorder(known_name, birth_date) %>% 
+           fct_rev(),
+         death_date = replace_na(death_date, today()))
+  
+
+# wykres
+p <- noble_polska %>% 
+  ggplot() +
+  
+  
+  # rysowanie segmentów (paski - okres życia)
+  geom_segment(aes(x = birth_date, xend = death_date, 
+                   y = known_name, yend = known_name), 
+               linewidth = 10, 
+               color = "grey30") +
+  
+  
+  # imię i nazwisko laureata (na początku okresu życia)
+  geom_text(aes(birth_date, known_name,
+                label = known_name),
+            size = 3.5, 
+            fontface = "bold",
+            hjust = 0,  # justowanie początku napisu do `birth_date`
+            nudge_x = 500, # a następnie przesunięcie napisu w prawo
+            color = "white") +
+  
+  
+  # data urodzenia (przed okresem życia)
+  geom_text(aes(x = birth_date, y = known_name, 
+                label = paste("☼", birth_year)),
+            hjust = 1, # justowanie końca napisu do `birth_date`
+            nudge_x = -400, # a następnie przesunięcie napisu w lewo
+            size = 3.5, 
+            fontface = "bold") +
+  
+  
+  # data śmierci (za okresem życia) (ci którzy zmarli tuż po otrzymaniu Nagrody Nobla (< 3 lata), mają ten napis przesunięty bardziej w prawo, a reszta mniej w prawo)
+  geom_text(data = noble_polska %>% 
+              filter(year(death_date) - prize_year > 3), # żyli dłużej po noblu
+            aes(death_date, known_name, 
+                label = if_else(death_date == today(), 
+                                "", 
+                                paste(death_year, "†"))),
+            hjust = 0, # justowanie początku napisu do `death_date`
+            nudge_x = 400, # <- mniejsze przesunięcie napisu w prawo
+            size = 3.5, 
+            fontface = "bold") +
+  geom_text(data = noble_polska %>% 
+              filter(year(death_date) - prize_year <= 3), # żyli krócej po noblu
+            aes(death_date, known_name, 
+                label = if_else(death_date == today(), 
+                                "", 
+                                paste(death_year, "†"))),
+            hjust = 0, # justowanie początku napisu do `death_date`
+            nudge_x = 1200, # <- większe przesunięcie napisu w prawo
+            size = 3.5, 
+            fontface = "bold") +
+  
+ 
+   # data otrzymania Nagrody Nobla (napis "w okienku", z kolorem wypełnienia zależącym od kategorii w jakiej nagroda została przyznana)
+  geom_label(aes(date_awarded, known_name, 
+                 label = year(date_awarded), 
+                 fill = category), 
+             key_glyph = "rect",  # na legendzie okienka z kolorem są kwadratowe
+             fontface = "bold",
+             color = "white") +
+  
+  labs(title = "Nobliści powiązani z Polską", 
+       x = NULL, 
+       y = NULL, 
+       fill = NULL) +
+  theme_minimal() +
+  guides(
+  fill = guide_legend(
+    override.aes = list(
+      label = "", # usuwa znaczek "a" w okienkach legendy
+      size = 6), 
+    nrow = 1
+    
+  )) +
+  theme(
+    panel.grid = element_blank(),
+    axis.text = element_blank(),
+    legend.position = "top",
+    legend.text = element_text(face = "bold", size = 12),
+    legend.key.spacing.x = unit(x = 0.7, units = "cm"), # przestrzenie między kategoriami w legendzie 
+    plot.title = element_text(hjust = 0.5, size = 22, face = "bold"),
+    plot.margin = margin(t = 15, l = 10, r = 15, b = 10)
+  )
+
+
+# zapisanie wykresu w pliku ".png"
+ggsave(filename = "noble_polska.png", 
+       plot = p, 
+       path = "../wykresy/", 
+       units = "cm", 
+       width = 34, 
+       height = 30, 
+       dpi = 300)
+```
+
+```{r}
+#| fig-height: 12
+#| fig-width: 14
+
+p
+```
+
+- uzupełniony wykres
+
+```{r}
+kraj <- "Poland"
+
+noble_polska <- noble %>% 
+  filter(birth_country == kraj |
+           birth_country_now == kraj |
+           death_country_now == kraj |
+           first_affiliation_country == kraj
+         ) %>%
+  mutate(known_name = case_when(
+    str_detect(known_name, "Curie") ~ "Maria Skłodowska-Curie",
+    str_detect(known_name, "Rotblat") ~ "Józef Rotblat",
+    .default = known_name
+  ),
+    known_name = fct_rev(fct_reorder(known_name, birth_date)),
+         death_date = replace_na(death_date, today()),
+         category = factor(category, 
+                           labels = c("Chemia", "Ekonomia", "Literatura", "Pokojowa", "Fizyka", "Fizjologia/Medycyna"))) %>% 
+  group_by(known_name) %>% 
+  mutate(nr_nagrody = row_number()) %>% 
+  ungroup()
+         
+
+p <- noble_polska %>% 
+  ggplot() +
+  geom_segment(aes(x = birth_date, xend = death_date,
+                     y = known_name), 
+               linewidth = 10, 
+               color = "grey30") +
+  
+  ggstar::geom_star(data = noble_polska %>% 
+                      filter(death_date == today()),
+                    aes(death_date, known_name),
+    
+    starshape = 11,    # Zwykły trójkąt równoboczny
+    position = position_nudge(x = 490),
+    angle = 90,        
+    color = "grey30",
+    fill = "grey30", 
+    size = 8.2,        
+    starstroke = 1
+  ) +
+  geom_text(aes(x = birth_date, y = known_name, 
+                label = paste("☼", birth_year)),
+            hjust = 1, nudge_x = -400, size = 3.5, fontface = "bold") +
+  geom_text(data = noble_polska %>% 
+              filter(year(death_date) - prize_year > 3),
+            aes(death_date, known_name, 
+                label = if_else(death_date == today(), 
+                                "     >>>", 
+                                paste(death_year, "†"))),
+            hjust = 0, 
+            nudge_x = 400, size = 3.5, fontface = "bold") +
+  geom_text(data = noble_polska %>% 
+              filter(year(death_date) - prize_year <= 3),
+            aes(death_date, known_name, 
+                label = if_else(death_date == today(), 
+                                "", 
+                                paste(death_year, "†"))),
+            hjust = 0, 
+            nudge_x = 1200, size = 3.5, fontface = "bold") +
+  geom_text(aes(birth_date, known_name,
+                label = known_name),
+            size = 3.5, fontface = "bold",
+            hjust = 0, 
+            nudge_x = 500, 
+            color = "white") +
+  geom_text(data = noble_polska %>% 
+              filter(nr_nagrody == 1),
+            aes(date_awarded, known_name,
+                label = paste0("(", age_at_award, ")")),
+            size = 3.5, fontface = "bold",
+            hjust = 1, 
+            nudge_x = -1450, 
+            color = "white") +
+  geom_text(data = noble_polska %>% 
+              filter(nr_nagrody == 2),
+            aes(date_awarded, known_name,
+                label = paste0("(", age_at_award, ")")),
+            size = 3.5, fontface = "bold",
+            hjust = 0, 
+            nudge_x = 1450, 
+            color = "white") +
+  geom_label(aes(date_awarded, known_name, 
+                 label = prize_year, 
+                              fill = category), 
+             key_glyph = "rect",
+             fontface = "bold",
+             color = "white") +
+  scale_x_date(limits = c(dmy("01.01.1840"), today() + years(5))) +
+  scale_fill_manual(values = c(
+    "Fizyka" = "#1D4ED8",                 
+    "Chemia" = "#DC2626",                
+    "Fizjologia/Medycyna" = "#7F1D1D", 
+    "Literatura" = "#0284C7",            
+    "Ekonomia" = "#15803D",      
+    "Pokojowa" = "#7E22CE"
+    )
+  ) +
+  labs(title = "Nobliści powiązani z Polską",
+       x = NULL,
+       y = NULL,
+       fill = NULL) +
+  theme_minimal() +
+  guides(
+  fill = guide_legend(
+    override.aes = list(label = "", size = 6),
+    nrow = 1
+    
+  )) +
+  theme(
+    panel.grid = element_blank(),
+    axis.text = element_blank(),
+    legend.position = "top",
+    legend.text = element_text(face = "bold", size = 12),
+    legend.key.spacing.x = unit(x = 0.7, units = "cm"),
+    plot.title = element_text(hjust = 0.5, size = 22, face = "bold"),
+    plot.margin = margin(t = 15, l = 10, r = 15, b = 10)
+  )
+
+
+
+
+ggsave(filename = "noble_polska_poprawiony.png", 
+       plot = p, 
+       path = "../wykresy/", 
+       units = "cm",
+       width = 34, 
+       height = 30, 
+       dpi = 300)
+    
+```
+
+```{r}
+#| fig-height: 12
+#| fig-width: 14
+
+p
+```

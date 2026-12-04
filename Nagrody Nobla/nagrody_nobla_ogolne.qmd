@@ -1,0 +1,232 @@
+---
+title: "Nagrody Nobla"
+author: "Grażyna Łydzińska"
+# date: today
+date: 27 11 2026
+lang: pl
+language:
+  title-block-author-single: "Autor" 
+  title-block-published: "Utworzono"
+format: 
+  html:
+    theme: 
+      light: flatly
+      dark: darkly
+    highlight-style: arrow
+    df-print: paged
+    toc: true
+    toc-depth: 4
+    code-fold: show
+    code-link: true
+    self-contained: true
+    code-tools: 
+      source: true
+# editor: visual
+execute:
+  message: false
+  warning: false
+---
+
+```{r}
+library(tidyverse)
+```
+
+```{r}
+noble <- read_csv("../dane/nobel_laureates.csv")
+
+noble
+```
+
+```{r}
+skimr::skim(noble)
+```
+
+```{r}
+glimpse(noble)
+```
+
+```{r}
+noble %>% 
+  ggplot(aes(category, prize_amount_adjusted_sek, fill = category)) +
+  geom_boxplot() +
+  scale_y_continuous(labels = scales::label_number(scale = 1/1000000, suffix = "mln")) +
+  labs(x = NULL, y = NULL) +
+  theme_minimal() +
+  theme(
+    axis.text.x = element_text(angle = 25)
+  )
+```
+
+```{r}
+noble %>% 
+  drop_na(birth_date) %>% 
+  mutate(birth_day = wday(birth_date, 
+                          week_start = 1, 
+                          abbr = FALSE, 
+                          label = TRUE, 
+                          locale = "en"
+                          ),
+         birth_day = fct_rev(birth_day)) %>% 
+  ggplot(aes(y = birth_day, fill = gender)) +
+  geom_bar(color = "grey30") +
+  scale_fill_manual(values = c("female" = "white", "male" = "grey30")) +
+  labs(x = NULL, y = NULL) +
+  facet_wrap(~ category) +
+  theme_minimal() +
+  theme(
+    strip.text = element_text(face = "bold", size = 10)
+  )
+  
+```
+
+```{r}
+noble %>% 
+  drop_na(known_name) %>% 
+  count(gender)
+```
+
+```{r}
+noble %>% 
+  filter(!is.na(known_name), is.na(gender))
+```
+
+```{r}
+noble %>% 
+  drop_na(age_at_award) %>% 
+  # summarise(min_max = range(age_at_award))   <- to raczej nie zadziała w nowszym R
+  reframe(min_max = range(age_at_award))   
+
+
+
+```
+
+```{r}
+noble %>% 
+  drop_na(age_at_award) %>% 
+  summarise(min = min(age_at_award), max = max(age_at_award)) 
+```
+
+```{r}
+noble %>% 
+  drop_na(age_at_award) %>% 
+  group_by(category) %>% 
+  # reframe(min_max = range(age_at_award))  %>% 
+  summarise(min = min(age_at_award), max = max(age_at_award)) # <- tak jest lepiej
+  
+```
+
+```{r}
+noble %>% 
+  drop_na(age_at_award) %>% 
+  ggplot(aes(age_at_award, fill = gender)) +
+  geom_histogram(color = "black", breaks = seq(15, 100, by = 5)) +
+  scale_x_continuous(breaks = seq(10, 100, by = 5)) +
+  scale_fill_manual(values = c("female" = "white", "male" = "grey30")) +
+  labs(x = "", y = "") +
+  theme_minimal()
+```
+
+```{r}
+noble %>% 
+  drop_na(age_at_award) %>% 
+  ggplot(aes(age_at_award, fill = gender)) +
+  geom_histogram(color = "black", breaks = seq(15, 100, by = 5)) +
+  facet_wrap(~ category) +
+  scale_x_continuous(breaks = seq(10, 100, by = 10)) +
+  scale_fill_manual(values = c("female" = "white", "male" = "grey30")) +
+  labs(x = "", y = "") +
+  theme_minimal() +
+  theme(legend.position = "top")
+```
+
+```{r}
+(interval(start = ymd("2005-12-13"), end = today())/years()) %>% 
+  floor()
+
+interval(start = ymd("2005-10-13"), end = today()) %>% 
+  {./years()} %>% 
+  floor()
+
+interval(start = ymd("2005-10-13"), end = today()) %>% 
+  "/"(years()) %>% 
+  floor()
+```
+
+```{r}
+6 %>% 
+  "+"(7)
+
+6 %>% 
+  {. + 7}
+```
+
+```{r}
+noble %>% 
+  drop_na(known_name) %>% 
+  mutate(kiedy_nobel = (interval(start = birth_date, end = date_awarded)/years()) %>% 
+  floor()) %>% 
+  filter(kiedy_nobel != age_at_award)
+```
+
+```{r}
+noble %>% 
+  drop_na(known_name) %>% 
+  count(known_name, sort = TRUE) %>% 
+  filter(n > 1)
+  
+```
+
+```{r}
+noble %>% 
+  drop_na(org_name) %>% 
+  count(org_name, sort = TRUE) %>% 
+  filter(n > 1)
+```
+
+```{r}
+noble %>% 
+  group_by(category) %>% 
+  summarise(pierwsze = min(prize_year))
+```
+
+Z powyższej tabeli widać, że żeby sie przekonać, czy naprawdę wysokości nagród w kategorii nauk ekonomicznych tak bardzo odstają od reszty (patrz. wykres 1), zdecydowanie potrzebna jest aktualizacja pierwszego wykresu dla danych w latach 1969-2026
+
+```{r}
+kolory <- c(
+    "Physics" = "#1D4ED8",                 
+    "Chemistry" = "#DC2626",                
+    "Physiology or Medicine" = "#7F1D1D", 
+    "Literature" = "#0284C7",            
+    "Economic Sciences" = "#15803D",
+    # "Economic Sciences" = "#4E342E",
+    "Peace" = "#7E22CE"
+)
+
+noble %>% 
+  filter(prize_year >= 1969) %>% 
+  ggplot(aes(category, prize_amount_adjusted_sek, fill = category)) +
+  geom_boxplot() +
+  scale_fill_manual(values = kolory) +
+  scale_y_continuous(labels = scales::label_number(scale = 1/1000000, suffix = "mln")) +
+  labs(x = NULL, y = NULL) +
+  theme_minimal() +
+  theme(
+    axis.text.x = element_text(angle = 25)
+  )
+```
+
+jeszcze bliższe nam lata:
+
+```{r}
+noble %>% 
+  filter(prize_year >= 2000) %>% 
+  ggplot(aes(category, prize_amount_adjusted_sek, fill = category)) +
+  geom_boxplot() +
+  scale_fill_manual(values = kolory) +
+  scale_y_continuous(labels = scales::label_number(scale = 1/1000000, suffix = "mln")) +
+  labs(x = NULL, y = NULL) +
+  theme_minimal() +
+  theme(
+    axis.text.x = element_text(angle = 25)
+  )
+```
